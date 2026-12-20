@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PocketPad</title>
+<style>
+:root{--smoke:#1a1040;--ice:#f3f0ff;--dim:rgba(243,240,255,.66);--line:rgba(255,255,255,.13);--mint:#3fe0a0;--sky:#46b6ff;--tomato:#ff5a4f;--lemon:#ffd84a;--player:#46b6ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:grid;grid-template-columns:232px 1fr;color:var(--ice);font-family:ui-rounded,"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  background:radial-gradient(60% 55% at 15% 0%,rgba(124,82,255,.38),transparent 70%),radial-gradient(50% 50% at 100% 100%,rgba(70,182,255,.2),transparent 70%),var(--smoke)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+h1{margin:0;font-size:30px;letter-spacing:-.02em}
+h2{margin:34px 0 14px;font-size:18px}
+
+/* sidebar */
+aside{display:flex;flex-direction:column;gap:4px;padding:22px 14px;background:rgba(0,0,0,.24);border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;padding:0 8px 22px;font-size:20px;font-weight:800;letter-spacing:-.02em}
+nav button{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border:0;border-radius:12px;background:none;font-size:15px;font-weight:600;color:var(--dim);text-align:left}
+nav button:hover{background:rgba(255,255,255,.07)}
+nav button.on{background:rgba(255,255,255,.13);color:var(--ice)}
+nav svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.side-foot{margin-top:auto;display:grid;gap:12px;padding:12px;font-size:13px;color:var(--dim)}
+.led{display:flex;align-items:flex-start;gap:9px;line-height:1.35}
+.led i{flex:none;width:9px;height:9px;margin-top:4px;border-radius:50%;background:#8a84b8}
+.led.ok i{background:var(--mint);box-shadow:0 0 8px var(--mint)}
+.led.bad i{background:var(--tomato);box-shadow:0 0 8px var(--tomato)}
+
+main{overflow:auto;padding:30px 38px 40px}
+.view{display:none}.view.on{display:block}
+
+/* player ring (same idea as the phone) */
+.ringWrap{--s:56px;--q1:rgba(255,255,255,.16);--q2:rgba(255,255,255,.16);--q3:rgba(255,255,255,.16);--q4:rgba(255,255,255,.16);
+  position:relative;flex:none;width:var(--s);height:var(--s);filter:drop-shadow(0 0 5px var(--player))}
+.ringWrap.sm{--s:34px}
+.ringWrap[data-p="1"]{--q1:var(--player)}.ringWrap[data-p="2"]{--q2:var(--player)}
+.ringWrap[data-p="3"]{--q3:var(--player)}.ringWrap[data-p="4"]{--q4:var(--player)}
+.ring{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(var(--q2) 0 80deg,transparent 80deg 90deg,var(--q3) 90deg 170deg,transparent 170deg 180deg,var(--q4) 180deg 260deg,transparent 260deg 270deg,var(--q1) 270deg 350deg,transparent 350deg 360deg);
+  -webkit-mask:radial-gradient(circle,transparent 58%,#000 60%);mask:radial-gradient(circle,transparent 58%,#000 60%)}
+.num{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--s)*.42);font-weight:900;color:var(--player)}
+
+/* connect panel */
+.connect{display:flex;gap:32px;align-items:center;margin-top:22px}
+.qr{flex:none;width:184px;height:184px;padding:12px;border-radius:22px;background:#fff;display:grid;place-items:center;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 -4px 8px rgba(0,0,0,.12)}
+.qr img{width:100%;height:100%}
+.qr p{margin:0;color:#3a2a6a;font-size:13px;text-align:center;line-height:1.4}
+.connect h2{margin:0 0 10px}
+.connect ol{margin:0 0 16px;padding-left:20px;color:var(--dim);line-height:1.7}
+.addr{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.addr b{font-size:20px;padding:8px 14px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
+.pillbtn{padding:8px 16px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.1);font-weight:600;font-size:14px}
+.pillbtn:hover{background:rgba(255,255,255,.2)}
+.pillbtn.danger:hover{background:rgba(255,90,79,.35)}
+
+/* big numbers */
+.stats{display:flex;margin:30px 0 6px}
+.stat{padding:0 34px;border-left:1px solid var(--line)}
+.stat:first-child{padding-left:0;border:0}
+.stat b{display:block;font-size:42px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.stat span{color:var(--dim);font-size:14px}
+
+/* player slots */
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.slot{display:grid;gap:12px;padding:16px;border-radius:24px;border:1px solid rgba(255,255,255,.22);
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 12px),linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.03) 50%),rgba(124,82,255,.24);
+  box-shadow:inset 0 2px 4px rgba(255,255,255,.15),inset 0 -8px 20px rgba(0,0,0,.25)}
+.slot.empty{background:none;border-style:dashed;box-shadow:none;color:var(--dim)}
+.slot .top{display:flex;align-items:center;gap:12px}
+.slot .name{font-weight:800;font-size:17px}
+.slot .sub{font-size:13px;color:var(--dim)}
+.ping{margin-left:auto;display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:99px;background:rgba(0,0,0,.3);font-size:13px;font-weight:700}
+.ping i{width:9px;height:9px;border-radius:50%;background:#8a84b8}
+.ping.good i{background:var(--mint);box-shadow:0 0 6px var(--mint)}
+.ping.fair i{background:var(--lemon);box-shadow:0 0 6px var(--lemon)}
+.ping.bad i{background:var(--tomato);box-shadow:0 0 6px var(--tomato)}
+.meter{height:7px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.meter i{display:block;height:100%;width:var(--w,0%);background:var(--player);border-radius:99px;transition:width .5s}
+.acts{display:flex;gap:8px}
+
+ul.log{list-style:none;margin:0;padding:0}
+ul.log li{display:flex;gap:16px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+ul.log time{flex:none;width:68px;color:var(--dim)}
+.empty-log{color:var(--dim);font-size:14px}
+
+/* settings */
+.set{max-width:640px;margin-top:20px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:18px 0;border-top:1px solid var(--line)}
+.row .t{display:block;font-size:16px;font-weight:700}
+.row .d{display:block;font-size:13px;color:var(--dim);margin-top:3px}
+.step{display:flex;align-items:center;gap:12px;flex:none}
+.step button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.1);font-size:18px;font-weight:700}
+.step button:hover{background:rgba(255,255,255,.22)}
+.step b{min-width:22px;text-align:center;font-size:18px}
+.sw{flex:none;width:50px;height:28px;border-radius:99px;position:relative;background:rgba(255,255,255,.18);border:0;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 2px 4px rgba(0,0,0,.4)}
+.sw.on{background:var(--mint)}.sw.on::after{transform:translateX(22px)}
+.seg{display:flex;padding:3px;border-radius:99px;background:rgba(0,0,0,.3);border:1px solid var(--line);flex:none}
+.seg span{padding:7px 14px;border-radius:99px;font-size:13px;font-weight:700;color:var(--dim)}
+.seg .sel{background:rgba(255,255,255,.18);color:var(--ice)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="brand"><div class="ringWrap sm" data-p="1"><div class="ring"></div></div>PocketPad</div>
+  <nav>
+    <button class="on" data-v="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Home</button>
+    <button data-v="settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>Settings</button>
+  </nav>
+  <div class="side-foot">
+    <div class="led" id="ledServer"><i></i><span>Connecting…</span></div>
+    <div class="led" id="ledDriver"><i></i><span>Checking controller driver…</span></div>
+  </div>
+</aside>
+
+<main>
+  <!-- HOME -->
+  <section class="view on" id="v-home">
+    <h1>Home</h1>
+    <div class="connect">
+      <div class="qr"><img id="qr" alt="QR code to connect a phone" hidden><p id="qrMsg">QR code not installed.<br>Run <b>pip install qrcode</b> and restart the server.</p></div>
+      <div>
+        <h2>Connect a phone</h2>
+        <ol>
+          <li>Join the same WiFi as this laptop.</li>
+          <li>Scan the code with your phone camera, or type the address below in Chrome.</li>
+          <li>Tap Play.</li>
+        </ol>
+        <div class="addr"><b id="addr">…</b><button class="pillbtn" id="copy">Copy address</button></div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b id="stDev">0 of 4</b><span>Phones connected</span></div>
+      <div class="stat"><b id="stPing">–</b><span>Average ping</span></div>
+      <div class="stat"><b id="stRate">0</b><span>Inputs per second</span></div>
+    </div>
+
+    <h2>Players</h2>
+    <div class="slots" id="slots"></div>
+
+    <h2>Activity</h2>
+    <ul class="log" id="log"></ul>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="view" id="v-settings">
+    <h1>Settings</h1>
+    <div class="set">
+      <div class="row">
+        <span><span class="t">Maximum players</span><span class="d">How many phones can join at once</span></span>
+        <div class="step"><button id="sMinus" aria-label="Fewer">−</button><b id="sMaxVal">4</b><button id="sPlus" aria-label="More">+</button></div>
+      </div>
+      <div class="row">
+        <span><span class="t">Allow new players</span><span class="d">Turn off to lock the game once everyone has joined</span></span>
+        <button class="sw" id="tJoin" aria-label="Allow new players"></button>
+      </div>
+      <div class="row">
+        <span><span class="t">Game vibration</span><span class="d">Send rumble from the game to each phone</span></span>
+        <button class="sw" id="tRumble" aria-label="Game vibration"></button>
+      </div>
+      <div class="row">
+        <span><span class="t">Open this window on start</span><span class="d">Launch the dashboard when the server starts</span></span>
+        <button class="sw" id="tWindow" aria-label="Open window on start"></button>
+      </div>
+      <div class="row">
+        <span><span class="t">Controller type</span><span class="d">What games see your phones as</span></span>
+        <div class="seg"><span class="sel">Xbox 360</span><span>Layout style is set on each phone</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = (s) => document.querySelector(s);
+  const COLORS = ["#46b6ff", "#ff5a4f", "#3fe0a0", "#ffd84a"];
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let ws = null, state = null, lastSig = "", lastQr = "";
+
+  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function led(sel, ok, text) { const el = $(sel); el.className = "led " + (ok ? "ok" : "bad"); el.lastElementChild.textContent = text; }
+  function pingClass(ms) { return ms == null ? "" : ms < 30 ? "good" : ms < 80 ? "fair" : "bad"; }
+  function dur(sec) {
+    sec = Math.max(0, Math.round(sec));
+    if (sec < 60) return sec + " s";
+    if (sec < 3600) return Math.floor(sec / 60) + " min";
+    return Math.floor(sec / 3600) + " h " + Math.floor(sec % 3600 / 60) + " min";
+  }
+
+  function connect() {
+    ws = new WebSocket(`ws://${location.host}/dash`);
+    ws.onopen = () => led("#ledServer", true, "Server running");
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === "state") { state = m; render(); } };
+    ws.onclose = () => { led("#ledServer", false, "Server stopped. Start it again and this reconnects."); setTimeout(connect, 1500); };
+  }
+
+  function slotHtml(n) {
+    const p = state.players.find((x) => x.slot === n);
+    const color = COLORS[n - 1];
+    if (!p) {
+      const closed = n > state.settings.max_players;
+      return `<div class="slot empty" style="--player:${color}"><div class="top">
+        <div class="ringWrap"><div class="ring"></div><b class="num">${n}</b></div>
+        <div><div class="name">Player ${n}</div><div class="sub">${closed ? "Slot closed in Settings" : "Waiting for a phone…"}</div></div></div></div>`;
+    }
+    return `<div class="slot" data-slot="${n}" style="--player:${color}">
+      <div class="top">
+        <div class="ringWrap" data-p="${n}"><div class="ring"></div><b class="num">${n}</b></div>
+        <div><div class="name">Player ${n}</div><div class="sub">${esc(p.device)}</div></div>
+        <div class="ping"><i></i><span>--</span></div>
+      </div>
+      <div class="meter"><i></i></div>
+      <div class="sub"><span data-rate></span><br><span data-dur></span></div>
+      <div class="acts">
+        <button class="pillbtn" data-act="rumble_test" data-n="${n}">Test vibration</button>
+        <button class="pillbtn danger" data-act="kick" data-n="${n}">Disconnect</button>
+      </div></div>`;
+  }
+
+  function updateSlot(p) {
+    const el = document.querySelector(`[data-slot="${p.slot}"]`);
+    if (!el) return;
+    const pg = el.querySelector(".ping");
+    pg.className = "ping " + pingClass(p.rtt);
+    pg.lastElementChild.textContent = p.rtt == null ? "--" : p.rtt + " ms";
+    el.querySelector(".meter i").style.setProperty("--w", Math.min(100, p.rate / 1.2) + "%");
+    el.querySelector("[data-rate]").textContent = p.rate + " inputs per second";
+    el.querySelector("[data-dur]").textContent = "Connected for " + dur(Date.now() / 1000 - p.since);
+  }
+
+  function render() {
+    const s = state, P = s.players, set = s.settings;
+
+    led("#ledDriver", s.driver, s.driver ? "Virtual controller ready" : "Controller driver not found. Install ViGEmBus, then restart the server.");
+
+    $("#addr").textContent = s.url;
+    const qr = $("#qr");
+    if (s.qr) {
+      const u = "/qr.svg?u=" + encodeURIComponent(s.url);
+      if (u !== lastQr) { lastQr = u; qr.src = u; }
+      qr.hidden = false; $("#qrMsg").hidden = true;
+    } else { qr.hidden = true; $("#qrMsg").hidden = false; }
+
+    const rt = P.map((p) => p.rtt).filter((v) => v != null);
+    $("#stDev").textContent = P.length + " of " + set.max_players;
+    $("#stPing").textContent = rt.length ? Math.round(rt.reduce((a, b) => a + b, 0) / rt.length) + " ms" : "–";
+    $("#stRate").textContent = P.reduce((a, p) => a + p.rate, 0);
+
+    // only rebuild the cards when someone joins or leaves, so buttons stay clickable
+    const sig = set.max_players + ":" + P.map((p) => p.slot + "|" + p.device).join(";");
+    if (sig !== lastSig) { lastSig = sig; $("#slots").innerHTML = [1, 2, 3, 4].map(slotHtml).join(""); }
+    P.forEach(updateSlot);
+
+    $("#log").innerHTML = s.log.length
+      ? s.log.map((l) => `<li><time>${esc(l.t)}</time><span>${esc(l.msg)}</span></li>`).join("")
+      : `<li class="empty-log">Nothing yet. Joins and disconnects show up here.</li>`;
+
+    $("#sMaxVal").textContent = set.max_players;
+    $("#tJoin").classList.toggle("on", set.allow_join);
+    $("#tRumble").classList.toggle("on", set.rumble);
+    $("#tWindow").classList.toggle("on", set.open_window);
+  }
+
+  $("#slots").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (b) send({ type: b.dataset.act, player: +b.dataset.n });
+  });
+  const setKey = (key, value) => send({ type: "set", key, value });
+  $("#sMinus").onclick = () => state && setKey("max_players", state.settings.max_players - 1);
+  $("#sPlus").onclick = () => state && setKey("max_players", state.settings.max_players + 1);
+  $("#tJoin").onclick = () => state && setKey("allow_join", !state.settings.allow_join);
+  $("#tRumble").onclick = () => state && setKey("rumble", !state.settings.rumble);
+  $("#tWindow").onclick = () => state && setKey("open_window", !state.settings.open_window);
+
+  $("#copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(state.url); }
+    catch (e) { const t = document.createElement("textarea"); t.value = state.url; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+    $("#copy").textContent = "Copied";
+    setTimeout(() => ($("#copy").textContent = "Copy address"), 1500);
+  };
+
+  document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => {
+    document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "v-" + b.dataset.v));
+  }));
+
+  connect();
+</script>
+</body>
+</html>

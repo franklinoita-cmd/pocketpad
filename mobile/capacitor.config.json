@@ -1,0 +1,7 @@
+{
+  "appId": "com.pocketpad.app",
+  "appName": "PocketPad",
+  "webDir": "www",
+  "server": { "androidScheme": "http", "cleartext": true },
+  "android": { "allowMixedContent": true }
+}
