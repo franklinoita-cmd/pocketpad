@@ -103,6 +103,30 @@ def get_local_ip():
         s.close()
 
 
+CODE_ALPHABET = "123456789ABCDEFGHJKMNPQRSTUVWXYZ"
+CODE_MASK = 0x15A5C3D
+CODE_RANGES = [(192 << 24 | 168 << 16, 1 << 16), (172 << 24 | 16 << 16, 1 << 20), (10 << 24, 1 << 24)]
+
+
+def join_code(ip):
+    """A short 5-character code that stands for this laptop's address on the local network."""
+    try:
+        n = int.from_bytes(socket.inet_aton(ip), "big")
+    except OSError:
+        return ""
+    offset = 0
+    for base, size in CODE_RANGES:
+        if base <= n < base + size:
+            v = (offset + n - base) ^ CODE_MASK
+            out = ""
+            for _ in range(5):
+                out = CODE_ALPHABET[v % 32] + out
+                v //= 32
+            return out
+        offset += size
+    return ""
+
+
 def phone_url():
     return f"http://{get_local_ip()}:{PORT}/"
 
@@ -211,7 +235,7 @@ def build_state():
         })
     plist.sort(key=lambda p: p["slot"])
     return {"type": "state", "players": plist, "settings": SETTINGS, "url": phone_url(),
-            "qr": HAVE_QR, "driver": HAVE_PAD, "log": list(LOG)}
+            "qr": HAVE_QR, "driver": HAVE_PAD, "log": list(LOG), "code": join_code(get_local_ip())}
 
 
 async def push_state():

@@ -131,6 +131,7 @@ ul.log time{flex:none;width:68px;color:var(--dim)}
           <li>Tap Play.</li>
         </ol>
         <div class="addr"><b id="addr">…</b><button class="pillbtn" id="copy">Copy address</button></div>
+        <div style="margin-top:16px;display:flex;align-items:center;gap:14px;color:var(--dim)"><span>Or type this code in the app</span><b id="code" style="font-size:34px;letter-spacing:.14em;color:var(--ice);padding:4px 16px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--line)">–</b></div>
       </div>
     </div>
 
@@ -238,6 +239,7 @@ ul.log time{flex:none;width:68px;color:var(--dim)}
     led("#ledDriver", s.driver, s.driver ? "Virtual controller ready" : "Controller driver not found. Install ViGEmBus, then restart the server.");
 
     $("#addr").textContent = s.url;
+    $("#code").textContent = s.code || "–";
     const qr = $("#qr");
     if (s.qr) {
       const u = "/qr.svg?u=" + encodeURIComponent(s.url);
