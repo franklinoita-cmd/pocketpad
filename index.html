@@ -165,6 +165,8 @@ h2{margin:0 0 .6vmin;font-size:4vmin}
     <button class="btn grape" id="editBtn">Edit layout</button>
     <div class="row"><span><span class="t">Steering range</span><span class="d">Degrees to turn for full steering</span></span>
       <div class="step"><button id="rMinus">−</button><span class="val" id="rVal">35°</span><button id="rPlus">+</button></div></div>
+    <div class="row"><span><span class="t">Tilt intensity</span><span class="d">Reduce or increase tilt steering strength</span></span>
+      <div class="step"><button id="tiltMinus" aria-label="Reduce tilt intensity">−</button><span class="val" id="tiltVal">100%</span><button id="tiltPlus" aria-label="Increase tilt intensity">+</button></div></div>
     <div class="row"><span><span class="t">Reverse steering</span><span class="d">If the car steers the wrong way</span></span><div class="sw" id="swInvert"></div></div>
     <div class="row"><span><span class="t">Vibration</span><span class="d">Button clicks and game rumble</span></span><div class="sw" id="swVibe"></div></div>
     <p class="h3">Look and sound</p>
@@ -250,6 +252,7 @@ h2{margin:0 0 .6vmin;font-size:4vmin}
   /* ---------- settings (remembered on this phone) ---------- */
   const S = { range: 35, invert: false, vibe: true, layout: "xbox", custom: null, theme: "grape", sound: "click", name: "" };
   try { Object.assign(S, JSON.parse(localStorage.getItem("pocketpad") || "{}")); } catch (e) {}
+  S.tiltIntensity = Math.max(50, Math.min(200, Math.round((Number(S.tiltIntensity) || 100) / 25) * 25));
   if (S.custom && Array.isArray(S.custom.items)) S.custom.items = S.custom.items.filter((i) => KIND[i.k]);
   else S.custom = null;
   if (!["xbox", "ps", "custom"].includes(S.layout) || (S.layout === "custom" && !S.custom)) S.layout = "xbox";
@@ -265,6 +268,7 @@ h2{margin:0 0 .6vmin;font-size:4vmin}
   function changed() {
     try { localStorage.setItem("pocketpad", JSON.stringify(S)); } catch (e) {}
     $("#rVal").textContent = S.range + "°";
+    $("#tiltVal").textContent = S.tiltIntensity + "%";
     $("#swInvert").classList.toggle("on", S.invert);
     $("#swVibe").classList.toggle("on", S.vibe);
     document.documentElement.dataset.theme = S.theme;
@@ -274,6 +278,8 @@ h2{margin:0 0 .6vmin;font-size:4vmin}
   }
   $("#rMinus").onclick = () => { S.range = Math.max(20, S.range - 5); changed(); };
   $("#rPlus").onclick = () => { S.range = Math.min(60, S.range + 5); changed(); };
+  $("#tiltMinus").onclick = () => { S.tiltIntensity = Math.max(50, S.tiltIntensity - 25); changed(); };
+  $("#tiltPlus").onclick = () => { S.tiltIntensity = Math.min(200, S.tiltIntensity + 25); changed(); };
   $("#swInvert").onclick = () => { S.invert = !S.invert; changed(); };
   $("#swVibe").onclick = () => { S.vibe = !S.vibe; if (!S.vibe) stopVibration(); changed(); };
   $("#layoutSeg").onclick = (e) => {
@@ -454,6 +460,7 @@ h2{margin:0 0 .6vmin;font-size:4vmin}
     while (d < -Math.PI) d += 2 * Math.PI;
     let v = d / (S.range * Math.PI / 180);
     if (S.invert) v = -v;
+    v *= S.tiltIntensity / 100;
     v = Math.max(-1, Math.min(1, v));
     if (Math.abs(v) < TILT_DEADZONE) v = 0;
     tiltValue = tiltValue * 0.5 + v * 0.5;
