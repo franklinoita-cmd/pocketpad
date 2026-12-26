@@ -49,6 +49,8 @@ info = {}           # phone websocket -> details shown on the dashboard
 dash_clients = set()
 blocked = {}        # ip -> time until they may rejoin (after a disconnect)
 LOG = deque(maxlen=40)
+parked = {}         # phone id -> controller kept alive while that phone reconnects
+GRACE = 30          # seconds a dropped phone keeps its player slot and controller
 
 if HAVE_PAD:
     B = vg.XUSB_BUTTON
@@ -203,7 +205,13 @@ def make_rumble_callback(ws, loop, slot):
     return callback
 
 
-def cleanup(ws):
+def expire(cid):
+    held = parked.pop(cid, None)
+    if held:
+        log_event(f"Player {held['slot']} left")
+
+
+def cleanup(ws, keep=True):
     pad = pads.pop(ws, None)
     if pad:
         try:
@@ -215,10 +223,16 @@ def cleanup(ws):
             pad.update()
         except Exception:
             pass
-        del pad
-    info.pop(ws, None)
+    i = info.pop(ws, {})
     slot = players.pop(ws, None)
-    if slot is not None:
+    if slot is None:
+        return
+    cid = i.get("cid")
+    if keep and cid and not i.get("kicked"):
+        timer = asyncio.get_running_loop().call_later(GRACE, expire, cid)
+        parked[cid] = {"slot": slot, "pad": pad, "name": i.get("name"), "timer": timer}
+        log_event(f"Player {slot} lost connection, holding the slot for {GRACE}s")
+    else:
         log_event(f"Player {slot} left")
 
 
@@ -264,6 +278,7 @@ async def handle_dash(cmd):
         for ws, slot in list(players.items()):
             if slot == cmd.get("player"):
                 blocked[info[ws]["ip"]] = time.time() + 20
+                info[ws]["kicked"] = True
                 log_event(f"Player {slot} was disconnected from the dashboard")
                 await ws.close()
     elif t == "rumble_test":
@@ -321,7 +336,7 @@ async def dash_handler(request):
 
 # ---------- phones ----------
 async def ws_handler(request):
-    ws = web.WebSocketResponse(heartbeat=5, compress=False)
+    ws = web.WebSocketResponse(heartbeat=10, compress=False)
     await ws.prepare(request)
 
     try:
@@ -336,8 +351,17 @@ async def ws_handler(request):
             cleanup(old)
 
     ip = request.remote
-    if (blocked.get(ip, 0) > time.time() or not SETTINGS["allow_join"]
-            or len(players) >= SETTINGS["max_players"]):
+    cid = request.query.get("id", "")[:40]
+    # the same phone came back before we noticed the old connection had died
+    for old in list(players):
+        if cid and info.get(old, {}).get("cid") == cid:
+            cleanup(old)
+            asyncio.ensure_future(old.close())
+    held = parked.pop(cid, None)
+    if held:
+        held["timer"].cancel()
+    if blocked.get(ip, 0) > time.time() or (held is None and (
+            not SETTINGS["allow_join"] or len(players) + len(parked) >= SETTINGS["max_players"])):
         try:
             await ws.send_json({"type": "full"})
             await ws.close()
@@ -345,16 +369,19 @@ async def ws_handler(request):
             pass
         return ws
 
-    slot = next(i for i in range(1, 5) if i not in players.values())
+    used = set(players.values()) | {p["slot"] for p in parked.values()}
+    slot = held["slot"] if held else next(i for i in range(1, 5) if i not in used)
     players[ws] = slot
     info[ws] = {"ip": ip, "device": device_name(request.headers.get("User-Agent", "")),
-                "since": time.time(), "rtt": None, "rate": 0, "count": 0, "prev": 0}
+                "since": time.time(), "rtt": None, "rate": 0, "count": 0, "prev": 0,
+                "cid": cid, "name": held["name"] if held else None}
     loop = asyncio.get_running_loop()
 
     try:
         if HAVE_PAD:
             try:
-                pad = vg.VX360Gamepad()
+                # reuse the old controller so the game never sees it unplugged
+                pad = (held and held["pad"]) or vg.VX360Gamepad()
                 try:
                     pad.register_notification(callback_function=make_rumble_callback(ws, loop, slot))
                 except Exception as e:
@@ -363,7 +390,7 @@ async def ws_handler(request):
             except Exception as e:
                 print(f"Could not create virtual controller: {e}")
 
-        log_event(f"Player {slot} joined ({info[ws]['device']})")
+        log_event(f"Player {slot} {'reconnected' if held else 'joined'} ({info[ws]['device']})")
         await push_state()
         await ws.send_json({"type": "welcome", "player": slot})
 

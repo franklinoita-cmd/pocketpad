@@ -344,10 +344,25 @@ h2{margin:0 0 .6vmin;font-size:4vmin}
   }
 
   /* ---------- connection ---------- */
+  // a fixed id lets the laptop give this phone its old player slot back
+  let phoneId = "";
+  try { phoneId = localStorage.getItem("pp_id") || ""; } catch (e) {}
+  if (!phoneId) {
+    phoneId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    try { localStorage.setItem("pp_id", phoneId); } catch (e) {}
+  }
+  let lastHeard = 0, retryTimer = 0;
   function connect() {
-    ws = new WebSocket(`ws://${window.PP_HOST || location.host}/ws`);
-    ws.onopen = () => { if (S.name) ws.send(JSON.stringify({ type: "name", name: S.name })); };
+    clearTimeout(retryTimer);
+    lastHeard = Date.now();
+    ws = new WebSocket(`ws://${window.PP_HOST || location.host}/ws?id=${phoneId}`);
+    ws.onopen = () => {
+      lastHeard = Date.now();
+      for (const k in lastSent) delete lastSent[k];   // resend the stick positions
+      if (S.name) ws.send(JSON.stringify({ type: "name", name: S.name }));
+    };
     ws.onmessage = (e) => {
+      lastHeard = Date.now();
       const msg = JSON.parse(e.data);
       if (msg.type === "welcome") {
         isFull = false;
@@ -369,9 +384,17 @@ h2{margin:0 0 .6vmin;font-size:4vmin}
         showPing(null);
         setConn(false, "Looking for your laptop…", "Start the server on your laptop and join the same WiFi.");
       }
-      setTimeout(connect, 1500);
+      retryTimer = setTimeout(connect, 500);
     };
   }
+  // a dead WiFi link can look open for minutes, so give up on it ourselves
+  setInterval(() => {
+    if (!ws || ws.readyState === WebSocket.CLOSED || Date.now() - lastHeard < 4000) return;
+    const dead = ws, closed = dead.onclose;
+    dead.onopen = dead.onmessage = dead.onclose = null;
+    dead.close();
+    closed();
+  }, 1000);
   function send(obj) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); }
   setInterval(() => send({ type: "ping", t: performance.now() }), 1000);
 
